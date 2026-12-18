@@ -1,7 +1,7 @@
 {
-  "name": "Sinvergüenza",
-  "short_name": "Sinvergüenza",
-  "description": "Juego de preguntas picantes para pasar el móvil entre amigos.",
+  "name": "Rompehielos",
+  "short_name": "Rompehielos",
+  "description": "Juego de preguntas atrvidas para pasar un buen rato con tus amigos.",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",

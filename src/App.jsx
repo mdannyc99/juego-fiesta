@@ -230,7 +230,7 @@ export default function App() {
             </div>
             <div>
               <h1 className="text-base font-extrabold tracking-tight text-white">
-                Sinvergüenza
+                Rompehielos
               </h1>
             </div>
           </div>
