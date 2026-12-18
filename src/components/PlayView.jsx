@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
-  Flame,
+  CloudDownload,
   RefreshCw,
   RotateCcw,
   Sparkles,
@@ -30,21 +30,26 @@ export default function PlayView({
   onGoToManage,
 }) {
   const [selectedCategoryId, setSelectedCategoryId] = useState('all'); // 'all' | number
-  const [seenIds, setSeenIds] = useState(() => new Set());
-  const [currentQuestion, setCurrentQuestion] = useState(null);
-  const [isCompleted, setIsCompleted] = useState(false);
+  const [decksByCategory, setDecksByCategory] = useState({});
   const [cardAnimKey, setCardAnimKey] = useState(0);
   const [isExiting, setIsExiting] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
+  const [confirmRestart, setConfirmRestart] = useState(false);
   const exitTimerRef = useRef(null);
+  const confirmTimerRef = useRef(null);
 
   useEffect(() => {
     return () => {
       if (exitTimerRef.current) {
         window.clearTimeout(exitTimerRef.current);
       }
+      if (confirmTimerRef.current) {
+        window.clearTimeout(confirmTimerRef.current);
+      }
     };
   }, []);
+
+  const categoryKey = String(selectedCategoryId);
 
   const filteredQuestions = useMemo(() => {
     if (selectedCategoryId === 'all') return questions;
@@ -53,93 +58,174 @@ export default function PlayView({
     );
   }, [questions, selectedCategoryId]);
 
-  // Sincronizar estado local si cambian las preguntas o la categoría activa
+  const activeDeck = decksByCategory[categoryKey] ?? {
+    currentQuestionId: null,
+    seenIds: [],
+    isCompleted: false,
+  };
+
+  const seenIdSet = useMemo(
+    () => new Set(activeDeck.seenIds),
+    [activeDeck.seenIds]
+  );
+
+  const currentQuestion = useMemo(
+    () =>
+      filteredQuestions.find((q) => q.id === activeDeck.currentQuestionId) ??
+      null,
+    [filteredQuestions, activeDeck.currentQuestionId]
+  );
+
+  const isCompleted = activeDeck.isCompleted;
+
+  // Sincronizar el mazo de la categoría activa si cambian las preguntas o la categoría
   useEffect(() => {
     if (loading) return;
 
-    const allValidIds = new Set(questions.map((q) => q.id));
-    setSeenIds((prev) => {
-      const filtered = new Set([...prev].filter((id) => allValidIds.has(id)));
-      return filtered.size === prev.size ? prev : filtered;
-    });
+    const validFilteredIds = new Set(filteredQuestions.map((q) => q.id));
 
-    if (filteredQuestions.length === 0) {
-      setCurrentQuestion(null);
-      setIsCompleted(false);
-      return;
-    }
+    setDecksByCategory((prev) => {
+      const deck = prev[categoryKey] ?? {
+        currentQuestionId: null,
+        seenIds: [],
+        isCompleted: false,
+      };
 
-    // Si la pregunta actual pertenece al filtro activo, actualizamos sus datos si fue editada
-    if (currentQuestion) {
-      const updatedCurrent = filteredQuestions.find(
-        (q) => q.id === currentQuestion.id
+      const validSeenIds = deck.seenIds.filter((id) =>
+        validFilteredIds.has(id)
       );
-      if (updatedCurrent) {
-        if (
-          updatedCurrent.text !== currentQuestion.text ||
-          updatedCurrent.category_id !== currentQuestion.category_id
-        ) {
-          setCurrentQuestion(updatedCurrent);
-        }
-        return;
-      }
-    }
+      const seenChanged = validSeenIds.length !== deck.seenIds.length;
 
-    // Si no hay pregunta actual válida para este filtro, sacamos una no vista
-    const unseen = filteredQuestions.filter((q) => !seenIds.has(q.id));
-    if (unseen.length > 0) {
-      const next = pickRandomItem(unseen);
-      setCurrentQuestion(next);
-      setIsCompleted(false);
-      setSeenIds((prev) => {
-        const nextSet = new Set([...prev].filter((id) => allValidIds.has(id)));
-        nextSet.add(next.id);
-        return nextSet;
-      });
-      setCardAnimKey((k) => k + 1);
-    } else if (!currentQuestion) {
-      setIsCompleted(true);
-    }
-  }, [questions, filteredQuestions, loading, currentQuestion, seenIds]);
+      if (filteredQuestions.length === 0) {
+        if (
+          deck.currentQuestionId === null &&
+          !deck.isCompleted &&
+          !seenChanged
+        ) {
+          return prev;
+        }
+        return {
+          ...prev,
+          [categoryKey]: {
+            currentQuestionId: null,
+            seenIds: [],
+            isCompleted: false,
+          },
+        };
+      }
+
+      // Si la pregunta actual sigue siendo válida para este filtro, la mantenemos
+      if (
+        deck.currentQuestionId !== null &&
+        validFilteredIds.has(deck.currentQuestionId)
+      ) {
+        if (!seenChanged && !deck.isCompleted) return prev;
+        return {
+          ...prev,
+          [categoryKey]: {
+            ...deck,
+            seenIds: validSeenIds,
+            isCompleted: false,
+          },
+        };
+      }
+
+      // Si no hay pregunta actual válida, sacamos una no vista en esta categoría
+      const seenSet = new Set(validSeenIds);
+      const unseen = filteredQuestions.filter((q) => !seenSet.has(q.id));
+
+      if (unseen.length > 0) {
+        const next = pickRandomItem(unseen);
+        return {
+          ...prev,
+          [categoryKey]: {
+            currentQuestionId: next.id,
+            seenIds: [...validSeenIds, next.id],
+            isCompleted: false,
+          },
+        };
+      }
+
+      // Todas las preguntas de esta categoría ya fueron vistas y no hay tarjeta activa
+      if (deck.isCompleted && deck.currentQuestionId === null && !seenChanged) {
+        return prev;
+      }
+      return {
+        ...prev,
+        [categoryKey]: {
+          currentQuestionId: null,
+          seenIds: validSeenIds,
+          isCompleted: true,
+        },
+      };
+    });
+  }, [categoryKey, filteredQuestions, loading]);
 
   const seenCount = useMemo(() => {
     const activeIds = new Set(filteredQuestions.map((q) => q.id));
     let count = 0;
-    for (const id of seenIds) {
+    for (const id of seenIdSet) {
       if (activeIds.has(id)) count += 1;
     }
     return count;
-  }, [filteredQuestions, seenIds]);
+  }, [filteredQuestions, seenIdSet]);
 
   const remainingQuestions = useMemo(
-    () => filteredQuestions.filter((q) => !seenIds.has(q.id)),
-    [filteredQuestions, seenIds]
+    () => filteredQuestions.filter((q) => !seenIdSet.has(q.id)),
+    [filteredQuestions, seenIdSet]
   );
+
+  const clearConfirmRestart = () => {
+    setConfirmRestart(false);
+    if (confirmTimerRef.current) {
+      window.clearTimeout(confirmTimerRef.current);
+      confirmTimerRef.current = null;
+    }
+  };
 
   const handleSelectCategory = (categoryId) => {
     if (categoryId === selectedCategoryId || isExiting) return;
+    clearConfirmRestart();
     setSelectedCategoryId(categoryId);
-    setCurrentQuestion(null);
-    setIsCompleted(false);
+    setCardAnimKey((k) => k + 1);
   };
 
   const handleNextQuestion = () => {
     if (isExiting) return;
+    clearConfirmRestart();
 
     setIsExiting(true);
     exitTimerRef.current = window.setTimeout(() => {
-      if (remainingQuestions.length === 0) {
-        setIsCompleted(true);
-        setCurrentQuestion(null);
-      } else {
-        const next = pickRandomItem(remainingQuestions);
-        setCurrentQuestion(next);
-        setSeenIds((prev) => {
-          const nextSet = new Set(prev);
-          nextSet.add(next.id);
-          return nextSet;
-        });
-      }
+      setDecksByCategory((prev) => {
+        const deck = prev[categoryKey] ?? {
+          currentQuestionId: null,
+          seenIds: [],
+          isCompleted: false,
+        };
+        const seenSet = new Set(deck.seenIds);
+        const remaining = filteredQuestions.filter((q) => !seenSet.has(q.id));
+
+        if (remaining.length === 0) {
+          return {
+            ...prev,
+            [categoryKey]: {
+              ...deck,
+              currentQuestionId: null,
+              isCompleted: true,
+            },
+          };
+        }
+
+        const next = pickRandomItem(remaining);
+        return {
+          ...prev,
+          [categoryKey]: {
+            currentQuestionId: next.id,
+            seenIds: [...deck.seenIds, next.id],
+            isCompleted: false,
+          },
+        };
+      });
       setIsExiting(false);
       setCardAnimKey((k) => k + 1);
     }, 190);
@@ -147,19 +233,34 @@ export default function PlayView({
 
   const handleRestart = () => {
     if (filteredQuestions.length === 0) return;
-    const filteredIds = new Set(filteredQuestions.map((q) => q.id));
+    clearConfirmRestart();
     const first = pickRandomItem(filteredQuestions);
 
-    setSeenIds((prev) => {
-      const keptOtherCategories = new Set(
-        [...prev].filter((id) => !filteredIds.has(id))
-      );
-      keptOtherCategories.add(first.id);
-      return keptOtherCategories;
-    });
-    setCurrentQuestion(first);
-    setIsCompleted(false);
+    setDecksByCategory((prev) => ({
+      ...prev,
+      [categoryKey]: {
+        currentQuestionId: first.id,
+        seenIds: [first.id],
+        isCompleted: false,
+      },
+    }));
     setCardAnimKey((k) => k + 1);
+  };
+
+  const handleRequestRestart = () => {
+    if (isExiting || filteredQuestions.length === 0) return;
+    if (!confirmRestart) {
+      setConfirmRestart(true);
+      if (confirmTimerRef.current) {
+        window.clearTimeout(confirmTimerRef.current);
+      }
+      confirmTimerRef.current = window.setTimeout(() => {
+        setConfirmRestart(false);
+        confirmTimerRef.current = null;
+      }, 3500);
+      return;
+    }
+    handleRestart();
   };
 
   const handleRefreshDeck = async () => {
@@ -244,26 +345,54 @@ export default function PlayView({
 
   return (
     <div className="flex flex-1 flex-col justify-between gap-4 py-2">
-      {/* Barra superior discreta: contador + botón de recarga + filtro de categorías */}
+      {/* Barra superior discreta: contador + reiniciar partida + actualizar desde Supabase */}
       <div className="space-y-2.5">
-        <div className="flex items-center justify-between text-xs font-medium text-zinc-400">
+        <div className="flex items-center justify-between gap-2 text-xs font-medium text-zinc-400">
           <span className="inline-flex items-center gap-1.5 rounded-full bg-zinc-900 px-3 py-1 ring-1 ring-zinc-800">
             <span>
               {seenCount} / {totalInFilter}{' '}
             </span>
           </span>
 
-          <button
-            type="button"
-            onClick={handleRefreshDeck}
-            disabled={refreshing}
-            title="Actualizar mazo desde Supabase"
-            aria-label="Actualizar mazo desde Supabase"
-            className="inline-flex items-center gap-1.5 rounded-full bg-zinc-900 px-3 py-1 text-zinc-400 ring-1 ring-zinc-800 transition hover:text-zinc-200 active:scale-95 disabled:opacity-50"
-          >
-            <RefreshCw className={`h-3.5 w-3.5 ${refreshing ? 'animate-spin' : ''}`} />
-            <span>Actualizar</span>
-          </button>
+          <div className="flex items-center gap-1.5">
+            {totalInFilter > 0 && !isCompleted && seenCount > 1 && (
+              <button
+                type="button"
+                onClick={handleRequestRestart}
+                disabled={isExiting}
+                title="Reiniciar el progreso de esta categoría"
+                aria-label={
+                  confirmRestart
+                    ? 'Confirmar reinicio de la categoría actual'
+                    : 'Reiniciar el progreso de esta categoría'
+                }
+                className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 ring-1 transition active:scale-95 disabled:opacity-50 ${
+                  confirmRestart
+                    ? 'bg-rose-600 font-semibold text-white ring-rose-400/80 shadow-sm shadow-rose-950/60'
+                    : 'bg-rose-950/40 text-rose-300 ring-rose-500/30 hover:bg-rose-950/70 hover:text-rose-200'
+                }`}
+              >
+                <RotateCcw className="h-3.5 w-3.5" />
+                <span>{confirmRestart ? '¿Confirmar?' : 'Reiniciar'}</span>
+              </button>
+            )}
+
+            <button
+              type="button"
+              onClick={handleRefreshDeck}
+              disabled={refreshing}
+              title="Descargar preguntas nuevas desde Supabase"
+              aria-label="Descargar preguntas nuevas desde Supabase"
+              className="inline-flex items-center gap-1.5 rounded-full bg-zinc-900 px-3 py-1 text-zinc-300 ring-1 ring-zinc-800 transition hover:text-white active:scale-95 disabled:opacity-50"
+            >
+              {refreshing ? (
+                <RefreshCw className="h-3.5 w-3.5 animate-spin text-fuchsia-400" />
+              ) : (
+                <CloudDownload className="h-3.5 w-3.5 text-zinc-400" />
+              )}
+              <span>Actualizar</span>
+            </button>
+          </div>
         </div>
 
         {/* Barra de progreso sutil */}
