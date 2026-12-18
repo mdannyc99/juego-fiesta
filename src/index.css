@@ -56,9 +56,37 @@
 }
 
 /* Evita el resaltado azul al tocar botones en móvil y el rebote pull-to-refresh */
+:root {
+  color-scheme: dark;
+}
+
 html,
 body {
   overscroll-behavior-y: contain;
+}
+
+/* Barra de scroll discreta y acorde a la estética oscura */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: #3f3f46 transparent;
+}
+
+*::-webkit-scrollbar {
+  width: 5px;
+  height: 5px;
+}
+
+*::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+*::-webkit-scrollbar-thumb {
+  background-color: #3f3f46;
+  border-radius: 9999px;
+}
+
+*::-webkit-scrollbar-thumb:hover {
+  background-color: #701a75;
 }
 
 button {

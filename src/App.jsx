@@ -214,16 +214,16 @@ export default function App() {
   return (
     <div
       className={`overflow-x-hidden bg-zinc-950 text-zinc-50 ${
-        isPlayView ? 'h-[100dvh] overflow-y-hidden' : 'min-h-[100dvh]'
+        session ? 'h-[100dvh] overflow-y-hidden' : 'min-h-[100dvh]'
       }`}
     >
       <div
         className={`mx-auto flex max-w-md flex-col px-4 ${
-          isPlayView ? 'h-full' : 'min-h-[100dvh]'
+          session ? 'h-full' : 'min-h-[100dvh]'
         }`}
       >
         {/* Cabecera minimalista */}
-        <header className="flex items-center justify-between gap-2 pt-4 pb-2">
+        <header className="flex shrink-0 items-center justify-between gap-2 pt-4 pb-2">
           <div className="flex items-center gap-2.5">
             <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-fuchsia-600 to-rose-600 shadow-md shadow-fuchsia-950/60">
               <Flame className="h-5 w-5 text-white" />
@@ -270,7 +270,15 @@ export default function App() {
         )}
 
         {/* Contenido principal */}
-        <main className="flex flex-1 flex-col">
+        <main
+          className={`-mx-1 flex min-h-0 flex-1 flex-col px-1 ${
+            !session
+              ? ''
+              : isPlayView
+                ? 'overflow-hidden'
+                : 'overflow-y-auto overscroll-y-contain'
+          }`}
+        >
           {!session ? (
             <GroupGate onAuthenticated={handleAuthenticated} />
           ) : activeView === 'play' ? (
@@ -301,7 +309,7 @@ export default function App() {
         {session && (
           <nav
             aria-label="Navegación principal"
-            className="sticky bottom-0 z-20 -mx-4 mt-2 border-t border-zinc-800/80 bg-zinc-950/90 px-4 pb-4 pt-2.5 backdrop-blur-md"
+            className="z-20 -mx-4 mt-2 shrink-0 border-t border-zinc-800/80 bg-zinc-950/95 px-4 pb-4 pt-2.5 backdrop-blur-md"
           >
             <div className="grid grid-cols-2 gap-2 rounded-2xl bg-zinc-900 p-1.5 ring-1 ring-zinc-800">
               <button

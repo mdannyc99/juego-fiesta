@@ -162,7 +162,7 @@ export default function ManageQuestionsView({
                 type="button"
                 onClick={() => setNewCategoryId(cat.id)}
                 disabled={creating}
-                className={`rounded-xl py-2 text-xs font-semibold ring-1 transition active:scale-[0.98] ${
+                className={`rounded-xl py-2.5 text-xs font-semibold ring-1 transition active:scale-[0.98] ${
                   isSelected
                     ? style.activeChipClass
                     : 'bg-zinc-950/70 text-zinc-400 ring-zinc-800 hover:text-zinc-200'
@@ -241,11 +241,11 @@ export default function ManageQuestionsView({
         </div>
 
         {questions.length > 0 && (
-          <div className="grid grid-cols-4 gap-1.5">
+          <div className="grid grid-cols-4 gap-1.5 px-0.5">
             <button
               type="button"
               onClick={() => setFilterCategoryId('all')}
-              className={`rounded-xl py-1.5 text-xs font-semibold ring-1 transition ${
+              className={`rounded-xl py-2.5 text-xs font-semibold ring-1 ring-inset transition active:scale-95 ${
                 filterCategoryId === 'all'
                   ? 'bg-zinc-800 text-white ring-zinc-600'
                   : 'bg-zinc-900/60 text-zinc-400 ring-zinc-800 hover:text-zinc-200'
@@ -260,7 +260,7 @@ export default function ManageQuestionsView({
                   key={cat.id}
                   type="button"
                   onClick={() => setFilterCategoryId(cat.id)}
-                  className={`rounded-xl py-1.5 text-xs font-semibold ring-1 transition ${
+                  className={`rounded-xl py-2.5 text-xs font-semibold ring-1 ring-inset transition active:scale-95 ${
                     filterCategoryId === cat.id
                       ? style.activeChipClass
                       : 'bg-zinc-900/60 text-zinc-400 ring-zinc-800 hover:text-zinc-200'
@@ -334,7 +334,7 @@ export default function ManageQuestionsView({
                             type="button"
                             onClick={() => setEditingCategoryId(cat.id)}
                             disabled={isSaving}
-                            className={`rounded-xl py-1.5 text-xs font-semibold ring-1 transition ${
+                            className={`rounded-xl py-2.5 text-xs font-semibold ring-1 transition ${
                               isSelected
                                 ? style.activeChipClass
                                 : 'bg-zinc-950/70 text-zinc-400 ring-zinc-800 hover:text-zinc-200'

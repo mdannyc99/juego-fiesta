@@ -275,11 +275,11 @@ export default function PlayView({
         </div>
 
         {/* Chips de filtro de categoría */}
-        <div className="grid grid-cols-4 gap-1.5 pt-0.5">
+        <div className="grid grid-cols-4 gap-1.5 px-0.5 pt-0.5">
           <button
             type="button"
             onClick={() => handleSelectCategory('all')}
-            className={`rounded-xl py-1.5 text-xs font-semibold ring-1 transition active:scale-95 ${
+            className={`rounded-xl py-2.5 text-xs font-semibold ring-1 ring-inset transition active:scale-95 ${
               selectedCategoryId === 'all'
                 ? 'bg-zinc-800 text-white ring-zinc-600'
                 : 'bg-zinc-900/60 text-zinc-400 ring-zinc-800 hover:text-zinc-200'
@@ -294,7 +294,7 @@ export default function PlayView({
                 key={cat.id}
                 type="button"
                 onClick={() => handleSelectCategory(cat.id)}
-                className={`rounded-xl py-1.5 text-xs font-semibold ring-1 transition active:scale-95 ${
+                className={`rounded-xl py-2.5 text-xs font-semibold ring-1 ring-inset transition active:scale-95 ${
                   selectedCategoryId === cat.id
                     ? style.activeChipClass
                     : 'bg-zinc-900/60 text-zinc-400 ring-zinc-800 hover:text-zinc-200'
@@ -314,9 +314,6 @@ export default function PlayView({
             <p className="text-base font-bold text-zinc-100">
               Sin preguntas en {selectedCategoryName}
             </p>
-            <p className="mt-2 text-sm text-zinc-400">
-              Todavía no habéis añadido preguntas de esta categoría en el grupo.
-            </p>
             <div className="mt-5 flex flex-col gap-2">
               <button
                 type="button"
@@ -325,13 +322,6 @@ export default function PlayView({
               >
                 <PlusCircle className="h-4 w-4" />
                 Añadir una pregunta
-              </button>
-              <button
-                type="button"
-                onClick={() => handleSelectCategory('all')}
-                className="inline-flex w-full items-center justify-center rounded-2xl bg-zinc-800 px-4 py-2.5 text-xs font-semibold text-zinc-300 transition active:scale-[0.98]"
-              >
-                Ver todas las categorías
               </button>
             </div>
           </div>
@@ -344,19 +334,8 @@ export default function PlayView({
               <PartyPopper className="h-8 w-8" />
             </div>
             <h2 className="text-2xl font-extrabold tracking-tight text-white">
-              ¡Mazo completado!
+              ¡Partida completada!
             </h2>
-            <p className="mt-3 text-sm leading-relaxed text-zinc-300">
-              Qué guarretes sois ;)
-            </p>
-            <button
-              type="button"
-              onClick={onGoToManage}
-              className="mt-5 inline-flex items-center gap-1.5 text-xs font-semibold text-fuchsia-400 underline-offset-4 hover:underline"
-            >
-              <PlusCircle className="h-3.5 w-3.5" />
-              Añadir más preguntas
-            </button>
           </div>
         ) : (
           <div className="relative w-full">
@@ -427,8 +406,8 @@ export default function PlayView({
             >
               <span>
                 {remainingQuestions.length === 0
-                  ? 'Finalizar mazo'
-                  : 'Siguiente pregunta'}
+                  ? 'Finalizar'
+                  : 'Siguiente'}
               </span>
               <ArrowRight className="h-5 w-5" />
             </button>
