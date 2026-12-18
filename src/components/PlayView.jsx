@@ -256,8 +256,7 @@ export default function PlayView({
               ¡Mazo completado!
             </h2>
             <p className="mt-3 text-sm leading-relaxed text-zinc-300">
-              Habéis sobrevivido a las {questions.length} preguntas de esta ronda. Qué guarros jeje.
-              ¿Otra vuelta o añadís más leña al fuego?
+              Qué guarretes sois ;)
             </p>
             <button
               type="button"

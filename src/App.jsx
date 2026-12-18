@@ -105,7 +105,7 @@ export default function App() {
             </div>
             <div>
               <h1 className="text-base font-extrabold tracking-tight text-white">
-                Después de Medianoche
+                Sinvergüenza
               </h1>
               <p className="text-[11px] font-medium text-zinc-500">
                 Pasa el móvil · Sin filtros
