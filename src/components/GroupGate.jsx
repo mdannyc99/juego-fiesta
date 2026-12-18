@@ -33,9 +33,9 @@ function mapAuthError(message, code) {
   return `Error al conectar con Supabase: ${message}`;
 }
 
-export default function GroupGate({ initialCode = '', onAuthenticated }) {
+export default function GroupGate({ onAuthenticated }) {
   const [mode, setMode] = useState('join'); // 'join' | 'create'
-  const [inputCode, setInputCode] = useState(initialCode);
+  const [inputCode, setInputCode] = useState('');
   const [pin, setPin] = useState('');
   const [showPin, setShowPin] = useState(false);
   const [error, setError] = useState('');

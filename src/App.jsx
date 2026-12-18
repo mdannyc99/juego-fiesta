@@ -3,8 +3,6 @@ import {
   Flame,
   ListPlus,
   AlertTriangle,
-  Share2,
-  Check,
   LogOut,
 } from 'lucide-react';
 import { supabase, isSupabaseConfigured } from './lib/supabase';
@@ -13,20 +11,6 @@ import ManageQuestionsView from './components/ManageQuestionsView';
 import GroupGate, { normalizeGroupCode } from './components/GroupGate';
 
 const SESSION_STORAGE_KEY = 'sinverguenza_group_session';
-
-function getUrlGroupCode() {
-  try {
-    const params = new URLSearchParams(window.location.search);
-    const fromUrl = params.get('grupo');
-    if (fromUrl) {
-      const normalized = normalizeGroupCode(fromUrl);
-      if (normalized.length >= 2) return normalized;
-    }
-  } catch {
-    // Ignorar errores de URL
-  }
-  return '';
-}
 
 function getInitialSession() {
   try {
@@ -46,12 +30,10 @@ function getInitialSession() {
 
 export default function App() {
   const [session, setSession] = useState(getInitialSession);
-  const [initialUrlCode] = useState(getUrlGroupCode);
   const [activeView, setActiveView] = useState('play'); // 'play' | 'manage'
   const [questions, setQuestions] = useState([]);
   const [loading, setLoading] = useState(() => Boolean(getInitialSession()));
   const [error, setError] = useState('');
-  const [copiedShare, setCopiedShare] = useState(false);
 
   const handleAuthenticated = ({ code, pin }) => {
     const nextSession = { code, pin };
@@ -60,11 +42,8 @@ export default function App() {
         SESSION_STORAGE_KEY,
         JSON.stringify(nextSession)
       );
-      const url = new URL(window.location.href);
-      url.searchParams.set('grupo', code);
-      window.history.replaceState({}, '', url.toString());
     } catch {
-      // Ignorar errores de storage/history
+      // Ignorar errores de storage
     }
 
     setSession(nextSession);
@@ -74,11 +53,8 @@ export default function App() {
   const handleLeaveGroup = useCallback(() => {
     try {
       window.localStorage.removeItem(SESSION_STORAGE_KEY);
-      const url = new URL(window.location.href);
-      url.searchParams.delete('grupo');
-      window.history.replaceState({}, '', url.toString());
     } catch {
-      // Ignorar errores de storage/history
+      // Ignorar errores de storage
     }
 
     setSession(null);
@@ -86,33 +62,6 @@ export default function App() {
     setError('');
     setActiveView('play');
   }, []);
-
-  const handleShareGroup = async () => {
-    if (!session?.code) return;
-    // El enlace solo comparte el código del grupo, nunca el PIN
-    const shareUrl = `${window.location.origin}/?grupo=${encodeURIComponent(session.code)}`;
-
-    if (navigator.share) {
-      try {
-        await navigator.share({
-          title: 'Sinvergüenza — Únete al grupo',
-          text: `Únete a nuestro grupo #${session.code} en Sinvergüenza (pídeme el PIN).`,
-          url: shareUrl,
-        });
-        return;
-      } catch {
-        // Fallback a copiar
-      }
-    }
-
-    try {
-      await navigator.clipboard.writeText(shareUrl);
-      setCopiedShare(true);
-      window.setTimeout(() => setCopiedShare(false), 2000);
-    } catch {
-      // Fallback silencioso
-    }
-  };
 
   const fetchQuestions = useCallback(async () => {
     if (!session) {
@@ -265,27 +214,14 @@ export default function App() {
               <h1 className="text-base font-extrabold tracking-tight text-white">
                 Sinvergüenza
               </h1>
-              <p className="text-[11px] font-medium text-zinc-500">
-                Pasa el móvil · Sin filtros
-              </p>
             </div>
           </div>
 
           {session && (
             <div className="flex items-center gap-1.5">
-              <button
-                type="button"
-                onClick={handleShareGroup}
-                title="Compartir código del grupo"
-                className="inline-flex items-center gap-1.5 rounded-full bg-zinc-900 px-2.5 py-1.5 text-xs font-semibold text-fuchsia-300 ring-1 ring-zinc-800 transition hover:text-fuchsia-200 active:scale-95"
-              >
-                <span className="max-w-[96px] truncate">#{session.code}</span>
-                {copiedShare ? (
-                  <Check className="h-3.5 w-3.5 text-emerald-400" />
-                ) : (
-                  <Share2 className="h-3.5 w-3.5" />
-                )}
-              </button>
+              <span className="inline-flex items-center rounded-full bg-zinc-900 px-3 py-1.5 text-xs font-semibold text-fuchsia-300 ring-1 ring-zinc-800">
+                <span className="max-w-[110px] truncate">#{session.code}</span>
+              </span>
 
               <button
                 type="button"
@@ -318,10 +254,7 @@ export default function App() {
         {/* Contenido principal */}
         <main className="flex flex-1 flex-col">
           {!session ? (
-            <GroupGate
-              initialCode={initialUrlCode}
-              onAuthenticated={handleAuthenticated}
-            />
+            <GroupGate onAuthenticated={handleAuthenticated} />
           ) : activeView === 'play' ? (
             <PlayView
               key={session.code}
