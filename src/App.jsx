@@ -94,9 +94,19 @@ export default function App() {
     return { ok: true };
   };
 
+  const isPlayView = activeView === 'play';
+
   return (
-    <div className="min-h-[100dvh] overflow-x-hidden bg-zinc-950 text-zinc-50">
-      <div className="mx-auto flex min-h-[100dvh] max-w-md flex-col px-4">
+    <div
+      className={`overflow-x-hidden bg-zinc-950 text-zinc-50 ${
+        isPlayView ? 'h-[100dvh] overflow-y-hidden' : 'min-h-[100dvh]'
+      }`}
+    >
+      <div
+        className={`mx-auto flex max-w-md flex-col px-4 ${
+          isPlayView ? 'h-full' : 'min-h-[100dvh]'
+        }`}
+      >
         {/* Cabecera minimalista */}
         <header className="flex items-center justify-between pt-4 pb-2">
           <div className="flex items-center gap-2.5">

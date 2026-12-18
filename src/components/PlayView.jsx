@@ -289,7 +289,7 @@ export default function PlayView({
               key={cardAnimKey}
               className={`${
                 isExiting ? 'animate-card-exit' : 'animate-card-enter'
-              } relative flex min-h-[280px] w-full flex-col justify-between overflow-hidden rounded-3xl border border-fuchsia-500/20 bg-gradient-to-br from-zinc-900 via-zinc-900 to-zinc-950 p-7 shadow-2xl`}
+              } relative flex min-h-[240px] w-full flex-col justify-between overflow-hidden rounded-3xl border border-fuchsia-500/20 bg-gradient-to-br from-zinc-900 via-zinc-900 to-zinc-950 p-7 shadow-2xl`}
             >
               {/* Brillo decorativo */}
               <div className="pointer-events-none absolute -right-12 -top-12 h-36 w-36 rounded-full bg-fuchsia-600/15 blur-3xl" />
@@ -302,7 +302,7 @@ export default function PlayView({
                 </span>
               </div>
 
-              <p className="animate-text-reveal relative my-8 text-center text-2xl font-bold leading-snug tracking-tight text-zinc-50 sm:text-[26px]">
+              <p className="animate-text-reveal relative my-6 text-center text-2xl font-bold leading-snug tracking-tight text-zinc-50 sm:text-[26px]">
                 {currentQuestion?.text}
               </p>
 

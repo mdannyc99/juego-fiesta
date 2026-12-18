@@ -55,7 +55,12 @@
   animation: text-reveal 280ms ease-out forwards;
 }
 
-/* Evita el resaltado azul al tocar botones en móvil */
+/* Evita el resaltado azul al tocar botones en móvil y el rebote pull-to-refresh */
+html,
+body {
+  overscroll-behavior-y: contain;
+}
+
 button {
   -webkit-tap-highlight-color: transparent;
 }
