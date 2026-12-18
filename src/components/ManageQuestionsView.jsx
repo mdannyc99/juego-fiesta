@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Plus,
   Pencil,
@@ -9,12 +9,21 @@ import {
   AlertCircle,
   CheckCircle2,
   RefreshCw,
+  Search,
 } from 'lucide-react';
 import {
   DEFAULT_CATEGORY_ID,
   getCategoryById,
   getCategoryStyle,
 } from '../lib/categories';
+
+function normalizeSearchText(value) {
+  return String(value ?? '')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .trim();
+}
 
 export default function ManageQuestionsView({
   categories,
@@ -32,6 +41,9 @@ export default function ManageQuestionsView({
   const [creating, setCreating] = useState(false);
 
   const [filterCategoryId, setFilterCategoryId] = useState('all');
+  const [searchOpen, setSearchOpen] = useState(false);
+  const [searchQuery, setSearchQuery] = useState('');
+  const searchInputRef = useRef(null);
 
   const [editingId, setEditingId] = useState(null);
   const [editingText, setEditingText] = useState('');
@@ -52,12 +64,41 @@ export default function ManageQuestionsView({
     }, 3200);
   };
 
+  useEffect(() => {
+    if (searchOpen) {
+      searchInputRef.current?.focus();
+    }
+  }, [searchOpen]);
+
+  const normalizedQuery = useMemo(
+    () => normalizeSearchText(searchQuery),
+    [searchQuery]
+  );
+
   const filteredQuestions = useMemo(() => {
-    if (filterCategoryId === 'all') return questions;
-    return questions.filter(
-      (q) => (q.category_id ?? DEFAULT_CATEGORY_ID) === filterCategoryId
-    );
-  }, [questions, filterCategoryId]);
+    return questions.filter((q) => {
+      const matchesCategory =
+        filterCategoryId === 'all' ||
+        (q.category_id ?? DEFAULT_CATEGORY_ID) === filterCategoryId;
+      if (!matchesCategory) return false;
+      if (!normalizedQuery) return true;
+      return normalizeSearchText(q.text).includes(normalizedQuery);
+    });
+  }, [questions, filterCategoryId, normalizedQuery]);
+
+  const handleToggleSearch = () => {
+    if (searchOpen) {
+      setSearchOpen(false);
+      setSearchQuery('');
+    } else {
+      setSearchOpen(true);
+    }
+  };
+
+  const handleClearSearch = () => {
+    setSearchQuery('');
+    searchInputRef.current?.focus();
+  };
 
   const handleCreateSubmit = async (e) => {
     e.preventDefault();
@@ -229,16 +270,76 @@ export default function ManageQuestionsView({
             </span>
           </h2>
 
-          <button
-            type="button"
-            onClick={onRefresh}
-            disabled={loading}
-            className="inline-flex items-center gap-1.5 text-xs font-medium text-zinc-400 transition hover:text-zinc-200 disabled:opacity-50"
-          >
-            <RefreshCw className={`h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`} />
-            Actualizar
-          </button>
+          <div className="flex items-center gap-2">
+            {questions.length > 0 && (
+              <button
+                type="button"
+                onClick={handleToggleSearch}
+                aria-label={
+                  searchOpen ? 'Cerrar buscador' : 'Buscar preguntas'
+                }
+                aria-expanded={searchOpen}
+                title={searchOpen ? 'Cerrar buscador' : 'Buscar preguntas'}
+                className={`inline-flex h-8 w-8 items-center justify-center rounded-full ring-1 transition active:scale-95 ${
+                  searchOpen || normalizedQuery
+                    ? 'bg-fuchsia-500/20 text-fuchsia-300 ring-fuchsia-500/40'
+                    : 'bg-zinc-900 text-zinc-400 ring-zinc-800 hover:text-zinc-200'
+                }`}
+              >
+                <Search className="h-3.5 w-3.5" />
+              </button>
+            )}
+
+            <button
+              type="button"
+              onClick={onRefresh}
+              disabled={loading}
+              className="inline-flex items-center gap-1.5 text-xs font-medium text-zinc-400 transition hover:text-zinc-200 disabled:opacity-50"
+            >
+              <RefreshCw className={`h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`} />
+              Actualizar
+            </button>
+          </div>
         </div>
+
+        {searchOpen && questions.length > 0 && (
+          <div className="relative px-0.5">
+            <Search
+              aria-hidden="true"
+              className="pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-zinc-500"
+            />
+            <input
+              ref={searchInputRef}
+              type="text"
+              inputMode="search"
+              enterKeyHint="search"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === 'Escape') {
+                  if (searchQuery) {
+                    setSearchQuery('');
+                  } else {
+                    setSearchOpen(false);
+                  }
+                }
+              }}
+              placeholder="Buscar pregunta..."
+              aria-label="Buscar pregunta"
+              className="w-full rounded-2xl border border-zinc-800 bg-zinc-950/90 py-2.5 pl-10 pr-10 text-sm text-zinc-100 placeholder:text-zinc-500 focus:border-fuchsia-500 focus:outline-none focus:ring-2 focus:ring-fuchsia-500/20"
+            />
+            {searchQuery && (
+              <button
+                type="button"
+                onClick={handleClearSearch}
+                aria-label="Limpiar búsqueda"
+                className="absolute right-2.5 top-1/2 inline-flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-full text-zinc-400 transition hover:bg-zinc-800 hover:text-zinc-200 active:scale-95"
+              >
+                <X className="h-3.5 w-3.5" />
+              </button>
+            )}
+          </div>
+        )}
 
         {questions.length > 0 && (
           <div className="grid grid-cols-4 gap-1.5 px-0.5">
@@ -295,9 +396,35 @@ export default function ManageQuestionsView({
         </div>
       ) : filteredQuestions.length === 0 ? (
         <div className="rounded-3xl border border-dashed border-zinc-800 bg-zinc-900/40 p-8 text-center">
-          <p className="text-sm font-medium text-zinc-300">
-            No hay preguntas en esta categoría todavía.
-          </p>
+          {normalizedQuery ? (
+            <div className="space-y-3">
+              <p className="text-sm font-medium text-zinc-300">
+                No se encontraron preguntas para «{searchQuery.trim()}».
+              </p>
+              <div className="flex flex-wrap items-center justify-center gap-2">
+                {filterCategoryId !== 'all' && (
+                  <button
+                    type="button"
+                    onClick={() => setFilterCategoryId('all')}
+                    className="rounded-xl bg-fuchsia-600/20 px-3.5 py-2 text-xs font-semibold text-fuchsia-300 ring-1 ring-fuchsia-500/30 transition hover:bg-fuchsia-600/30 active:scale-95"
+                  >
+                    Buscar en Todas
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={handleClearSearch}
+                  className="rounded-xl bg-zinc-800 px-3.5 py-2 text-xs font-semibold text-zinc-200 transition hover:bg-zinc-700 active:scale-95"
+                >
+                  Limpiar búsqueda
+                </button>
+              </div>
+            </div>
+          ) : (
+            <p className="text-sm font-medium text-zinc-300">
+              No hay preguntas en esta categoría todavía.
+            </p>
+          )}
         </div>
       ) : (
         <ul className="space-y-3 pb-4">
