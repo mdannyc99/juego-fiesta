@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Flame,
   RefreshCw,
@@ -27,7 +27,17 @@ export default function PlayView({
   const [currentQuestion, setCurrentQuestion] = useState(null);
   const [isCompleted, setIsCompleted] = useState(false);
   const [cardAnimKey, setCardAnimKey] = useState(0);
+  const [isExiting, setIsExiting] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
+  const exitTimerRef = useRef(null);
+
+  useEffect(() => {
+    return () => {
+      if (exitTimerRef.current) {
+        window.clearTimeout(exitTimerRef.current);
+      }
+    };
+  }, []);
 
   // Sincronizar estado local si cambian las preguntas (ej. borrado o recarga)
   useEffect(() => {
@@ -92,21 +102,25 @@ export default function PlayView({
   );
 
   const handleNextQuestion = () => {
-    if (remainingQuestions.length === 0) {
-      setIsCompleted(true);
-      setCurrentQuestion(null);
-      setCardAnimKey((k) => k + 1);
-      return;
-    }
+    if (isExiting) return;
 
-    const next = pickRandomItem(remainingQuestions);
-    setCurrentQuestion(next);
-    setSeenIds((prev) => {
-      const nextSet = new Set(prev);
-      nextSet.add(next.id);
-      return nextSet;
-    });
-    setCardAnimKey((k) => k + 1);
+    setIsExiting(true);
+    exitTimerRef.current = window.setTimeout(() => {
+      if (remainingQuestions.length === 0) {
+        setIsCompleted(true);
+        setCurrentQuestion(null);
+      } else {
+        const next = pickRandomItem(remainingQuestions);
+        setCurrentQuestion(next);
+        setSeenIds((prev) => {
+          const nextSet = new Set(prev);
+          nextSet.add(next.id);
+          return nextSet;
+        });
+      }
+      setIsExiting(false);
+      setCardAnimKey((k) => k + 1);
+    }, 190);
   };
 
   const handleRestart = () => {
@@ -242,7 +256,7 @@ export default function PlayView({
               ¡Mazo completado!
             </h2>
             <p className="mt-3 text-sm leading-relaxed text-zinc-300">
-              Habéis sobrevivido a las {questions.length} preguntas de esta ronda.
+              Habéis sobrevivido a las {questions.length} preguntas de esta ronda. Qué guarros jeje.
               ¿Otra vuelta o añadís más leña al fuego?
             </p>
             <button
@@ -255,30 +269,47 @@ export default function PlayView({
             </button>
           </div>
         ) : (
-          <div
-            key={cardAnimKey}
-            className="animate-card-enter relative flex min-h-[280px] w-full flex-col justify-between overflow-hidden rounded-3xl border border-zinc-800/90 bg-gradient-to-br from-zinc-900 via-zinc-900 to-zinc-950 p-7 shadow-2xl"
-          >
-            {/* Brillo decorativo */}
-            <div className="pointer-events-none absolute -right-12 -top-12 h-36 w-36 rounded-full bg-fuchsia-600/15 blur-3xl" />
-            <div className="pointer-events-none absolute -bottom-12 -left-12 h-36 w-36 rounded-full bg-rose-600/10 blur-3xl" />
+          <div className="relative w-full">
+            {/* Cartas apiladas debajo del mazo */}
+            {remainingQuestions.length >= 2 && (
+              <div
+                aria-hidden="true"
+                className="pointer-events-none absolute inset-x-4 -bottom-3 top-3 rounded-3xl border border-zinc-800/60 bg-zinc-900/50 transition-transform duration-300"
+              />
+            )}
+            {remainingQuestions.length >= 1 && (
+              <div
+                aria-hidden="true"
+                className={`pointer-events-none absolute inset-x-2 -bottom-1.5 top-1.5 rounded-3xl border border-zinc-800/80 bg-zinc-900/80 transition-transform duration-300 ${
+                  isExiting ? '-translate-y-1.5 scale-[1.01]' : ''
+                }`}
+              />
+            )}
 
-            <div className="relative flex items-center justify-between">
-              <span className="inline-flex items-center gap-1.5 rounded-full bg-fuchsia-500/10 px-3 py-1 text-[11px] font-semibold uppercase tracking-wider text-fuchsia-300 ring-1 ring-fuchsia-500/20">
-                <Flame className="h-3 w-3" />
-                Turno picante
-              </span>
-              <span className="text-xs font-medium text-zinc-500">
-                Pasa el móvil
-              </span>
-            </div>
+            <div
+              key={cardAnimKey}
+              className={`${
+                isExiting ? 'animate-card-exit' : 'animate-card-enter'
+              } relative flex min-h-[280px] w-full flex-col justify-between overflow-hidden rounded-3xl border border-fuchsia-500/20 bg-gradient-to-br from-zinc-900 via-zinc-900 to-zinc-950 p-7 shadow-2xl`}
+            >
+              {/* Brillo decorativo */}
+              <div className="pointer-events-none absolute -right-12 -top-12 h-36 w-36 rounded-full bg-fuchsia-600/15 blur-3xl" />
+              <div className="pointer-events-none absolute -bottom-12 -left-12 h-36 w-36 rounded-full bg-rose-600/10 blur-3xl" />
 
-            <p className="relative my-8 text-center text-2xl font-bold leading-snug tracking-tight text-zinc-50 sm:text-[26px]">
-              {currentQuestion?.text}
-            </p>
+              <div className="relative flex items-center justify-between">
+                <span className="inline-flex items-center gap-1.5 rounded-full bg-fuchsia-500/10 px-3 py-1 text-[11px] font-semibold uppercase tracking-wider text-fuchsia-300 ring-1 ring-fuchsia-500/20">
+                  <Flame className="h-3 w-3" />
+                  Turno picante
+                </span>
+              </div>
 
-            <div className="relative flex items-center justify-center">
-              <span className="h-1 w-12 rounded-full bg-zinc-800" />
+              <p className="animate-text-reveal relative my-8 text-center text-2xl font-bold leading-snug tracking-tight text-zinc-50 sm:text-[26px]">
+                {currentQuestion?.text}
+              </p>
+
+              <div className="relative flex items-center justify-center">
+                <span className="h-1 w-12 rounded-full bg-zinc-800" />
+              </div>
             </div>
           </div>
         )}
@@ -299,7 +330,8 @@ export default function PlayView({
           <button
             type="button"
             onClick={handleNextQuestion}
-            className="flex w-full items-center justify-center gap-2.5 rounded-2xl bg-gradient-to-r from-fuchsia-600 to-rose-600 px-6 py-4 text-lg font-bold text-white shadow-lg shadow-fuchsia-950/60 transition hover:brightness-110 active:scale-[0.98]"
+            disabled={isExiting}
+            className="flex w-full items-center justify-center gap-2.5 rounded-2xl bg-gradient-to-r from-fuchsia-600 to-rose-600 px-6 py-4 text-lg font-bold text-white shadow-lg shadow-fuchsia-950/60 transition hover:brightness-110 active:scale-[0.98] disabled:opacity-80"
           >
             <span>
               {remainingQuestions.length === 0

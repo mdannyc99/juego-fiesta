@@ -95,7 +95,7 @@ export default function App() {
   };
 
   return (
-    <div className="min-h-[100dvh] bg-zinc-950 text-zinc-50">
+    <div className="min-h-[100dvh] overflow-x-hidden bg-zinc-950 text-zinc-50">
       <div className="mx-auto flex min-h-[100dvh] max-w-md flex-col px-4">
         {/* Cabecera minimalista */}
         <header className="flex items-center justify-between pt-4 pb-2">
