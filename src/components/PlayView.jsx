@@ -213,11 +213,8 @@ export default function PlayView({
             <Sparkles className="h-7 w-7" />
           </div>
           <h2 className="text-xl font-bold text-zinc-50">
-            El mazo está vacío
+            No hay preguntas
           </h2>
-          <p className="mt-2 text-sm leading-relaxed text-zinc-400">
-            Aún no hay preguntas guardadas.
-          </p>
           <button
             type="button"
             onClick={onGoToManage}
@@ -251,10 +248,8 @@ export default function PlayView({
       <div className="space-y-2.5">
         <div className="flex items-center justify-between text-xs font-medium text-zinc-400">
           <span className="inline-flex items-center gap-1.5 rounded-full bg-zinc-900 px-3 py-1 ring-1 ring-zinc-800">
-            <Flame className="h-3.5 w-3.5 text-fuchsia-400" />
             <span>
               {seenCount} / {totalInFilter}{' '}
-              {totalInFilter === 1 ? 'pregunta vista' : 'preguntas vistas'}
             </span>
           </span>
 
@@ -395,8 +390,7 @@ export default function PlayView({
                 <span
                   className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-[11px] font-semibold uppercase tracking-wider ring-1 ${activeCardCategory.badgeClass}`}
                 >
-                  <Flame className="h-3 w-3" />
-                  Turno {activeCardCategory.name.toLowerCase()}
+                  {activeCardCategory.name.toLowerCase()}
                 </span>
               </div>
 

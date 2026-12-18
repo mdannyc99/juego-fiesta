@@ -74,7 +74,7 @@ export default function ManageQuestionsView({
 
     if (result.ok) {
       setNewText('');
-      showFeedback('success', 'Pregunta añadida al mazo.');
+      showFeedback('success', 'Pregunta añadida');
     } else {
       showFeedback('error', result.error || 'No se pudo guardar la pregunta.');
     }
@@ -147,7 +147,6 @@ export default function ManageQuestionsView({
             setNewText(e.target.value);
             if (formError) setFormError('');
           }}
-          placeholder="Ej: ¿Cuál es tu mayor secreto inconfesable de fiesta?"
           disabled={creating}
           className="w-full resize-none rounded-2xl border border-zinc-800 bg-zinc-950/90 px-4 py-3 text-sm text-zinc-100 placeholder:text-zinc-500 focus:border-fuchsia-500 focus:outline-none focus:ring-2 focus:ring-fuchsia-500/20 disabled:opacity-60"
         />
@@ -195,7 +194,7 @@ export default function ManageQuestionsView({
           ) : (
             <>
               <Plus className="h-4 w-4" />
-              Añadir pregunta
+              Añadir
             </>
           )}
         </button>
@@ -224,7 +223,7 @@ export default function ManageQuestionsView({
       <div className="space-y-2.5">
         <div className="flex items-center justify-between px-1">
           <h2 className="text-sm font-semibold text-zinc-200">
-            Repertorio{' '}
+            Preguntas {' '}
             <span className="ml-1 rounded-full bg-zinc-800 px-2.5 py-0.5 text-xs font-bold text-fuchsia-300">
               {filteredQuestions.length}
             </span>
@@ -237,7 +236,7 @@ export default function ManageQuestionsView({
             className="inline-flex items-center gap-1.5 text-xs font-medium text-zinc-400 transition hover:text-zinc-200 disabled:opacity-50"
           >
             <RefreshCw className={`h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`} />
-            Recargar
+            Actualizar
           </button>
         </div>
 
@@ -286,15 +285,12 @@ export default function ManageQuestionsView({
       {loading && questions.length === 0 ? (
         <div className="flex flex-col items-center justify-center gap-3 py-10 text-zinc-400">
           <Loader2 className="h-6 w-6 animate-spin text-fuchsia-400" />
-          <p className="text-xs">Cargando preguntas...</p>
+          <p className="text-xs">Cargando...</p>
         </div>
       ) : questions.length === 0 ? (
         <div className="rounded-3xl border border-dashed border-zinc-800 bg-zinc-900/40 p-8 text-center">
           <p className="text-sm font-medium text-zinc-300">
-            Todavía no hay preguntas en la base de datos.
-          </p>
-          <p className="mt-1 text-xs text-zinc-500">
-            Usa el formulario de arriba para crear la primera.
+            Sin preguntas
           </p>
         </div>
       ) : filteredQuestions.length === 0 ? (
