@@ -1,0 +1,334 @@
+import { useState } from 'react';
+import {
+  Plus,
+  Pencil,
+  Trash2,
+  Check,
+  X,
+  Loader2,
+  AlertCircle,
+  CheckCircle2,
+  RefreshCw,
+} from 'lucide-react';
+
+export default function ManageQuestionsView({
+  questions,
+  loading,
+  error,
+  onCreate,
+  onUpdate,
+  onDelete,
+  onRefresh,
+}) {
+  const [newText, setNewText] = useState('');
+  const [formError, setFormError] = useState('');
+  const [creating, setCreating] = useState(false);
+
+  const [editingId, setEditingId] = useState(null);
+  const [editingText, setEditingText] = useState('');
+  const [savingId, setSavingId] = useState(null);
+
+  const [confirmDeleteId, setConfirmDeleteId] = useState(null);
+  const [deletingId, setDeletingId] = useState(null);
+
+  const [feedback, setFeedback] = useState(null); // { type: 'success' | 'error', text: string }
+
+  const showFeedback = (type, text) => {
+    setFeedback({ type, text });
+    window.clearTimeout(showFeedback._timer);
+    showFeedback._timer = window.setTimeout(() => {
+      setFeedback(null);
+    }, 3200);
+  };
+
+  const handleCreateSubmit = async (e) => {
+    e.preventDefault();
+    const trimmed = newText.trim();
+    if (!trimmed) {
+      setFormError('Escribe una pregunta antes de añadirla.');
+      return;
+    }
+
+    setFormError('');
+    setCreating(true);
+    const result = await onCreate(trimmed);
+    setCreating(false);
+
+    if (result.ok) {
+      setNewText('');
+      showFeedback('success', 'Pregunta añadida al mazo.');
+    } else {
+      showFeedback('error', result.error || 'No se pudo guardar la pregunta.');
+    }
+  };
+
+  const startEditing = (question) => {
+    setConfirmDeleteId(null);
+    setEditingId(question.id);
+    setEditingText(question.text);
+  };
+
+  const cancelEditing = () => {
+    setEditingId(null);
+    setEditingText('');
+  };
+
+  const handleSaveEdit = async (id) => {
+    const trimmed = editingText.trim();
+    if (!trimmed) {
+      showFeedback('error', 'La pregunta no puede quedar vacía.');
+      return;
+    }
+
+    setSavingId(id);
+    const result = await onUpdate(id, trimmed);
+    setSavingId(null);
+
+    if (result.ok) {
+      setEditingId(null);
+      setEditingText('');
+      showFeedback('success', 'Pregunta actualizada.');
+    } else {
+      showFeedback('error', result.error || 'No se pudo actualizar la pregunta.');
+    }
+  };
+
+  const handleConfirmDelete = async (id) => {
+    setDeletingId(id);
+    const result = await onDelete(id);
+    setDeletingId(null);
+
+    if (result.ok) {
+      setConfirmDeleteId(null);
+      showFeedback('success', 'Pregunta eliminada.');
+    } else {
+      showFeedback('error', result.error || 'No se pudo eliminar la pregunta.');
+    }
+  };
+
+  return (
+    <div className="flex flex-1 flex-col gap-5 py-2">
+      {/* Formulario de creación */}
+      <form
+        onSubmit={handleCreateSubmit}
+        className="rounded-3xl border border-zinc-800 bg-zinc-900/80 p-4 shadow-lg"
+      >
+        <label
+          htmlFor="new-question"
+          className="mb-2 block text-xs font-semibold uppercase tracking-wider text-zinc-400"
+        >
+          Nueva pregunta
+        </label>
+        <textarea
+          id="new-question"
+          rows={3}
+          value={newText}
+          onChange={(e) => {
+            setNewText(e.target.value);
+            if (formError) setFormError('');
+          }}
+          placeholder="Ej: ¿Cuál es tu mayor secreto inconfesable de fiesta?"
+          disabled={creating}
+          className="w-full resize-none rounded-2xl border border-zinc-800 bg-zinc-950/90 px-4 py-3 text-sm text-zinc-100 placeholder:text-zinc-500 focus:border-fuchsia-500 focus:outline-none focus:ring-2 focus:ring-fuchsia-500/20 disabled:opacity-60"
+        />
+
+        {formError && (
+          <p className="mt-2 flex items-center gap-1.5 text-xs font-medium text-rose-400">
+            <AlertCircle className="h-3.5 w-3.5 shrink-0" />
+            {formError}
+          </p>
+        )}
+
+        <button
+          type="submit"
+          disabled={creating}
+          className="mt-3 flex w-full items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-fuchsia-600 to-rose-600 px-4 py-3.5 text-sm font-bold text-white shadow-md shadow-fuchsia-950/40 transition hover:brightness-110 active:scale-[0.98] disabled:opacity-60"
+        >
+          {creating ? (
+            <>
+              <Loader2 className="h-4 w-4 animate-spin" />
+              Guardando...
+            </>
+          ) : (
+            <>
+              <Plus className="h-4 w-4" />
+              Añadir pregunta
+            </>
+          )}
+        </button>
+      </form>
+
+      {/* Mensaje breve de feedback */}
+      {feedback && (
+        <div
+          role="status"
+          className={`flex items-center gap-2 rounded-2xl border px-4 py-3 text-xs font-medium ${
+            feedback.type === 'success'
+              ? 'border-emerald-500/30 bg-emerald-950/40 text-emerald-300'
+              : 'border-rose-500/30 bg-rose-950/40 text-rose-300'
+          }`}
+        >
+          {feedback.type === 'success' ? (
+            <CheckCircle2 className="h-4 w-4 shrink-0" />
+          ) : (
+            <AlertCircle className="h-4 w-4 shrink-0" />
+          )}
+          <span>{feedback.text}</span>
+        </div>
+      )}
+
+      {/* Cabecera de la lista */}
+      <div className="flex items-center justify-between px-1">
+        <h2 className="text-sm font-semibold text-zinc-200">
+          Repertorio{' '}
+          <span className="ml-1 rounded-full bg-zinc-800 px-2.5 py-0.5 text-xs font-bold text-fuchsia-300">
+            {questions.length}
+          </span>
+        </h2>
+
+        <button
+          type="button"
+          onClick={onRefresh}
+          disabled={loading}
+          className="inline-flex items-center gap-1.5 text-xs font-medium text-zinc-400 transition hover:text-zinc-200 disabled:opacity-50"
+        >
+          <RefreshCw className={`h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`} />
+          Recargar
+        </button>
+      </div>
+
+      {/* Error de carga global */}
+      {error && (
+        <div className="rounded-2xl border border-rose-500/30 bg-rose-950/30 p-4 text-xs text-rose-300">
+          {error}
+        </div>
+      )}
+
+      {/* Lista de preguntas */}
+      {loading && questions.length === 0 ? (
+        <div className="flex flex-col items-center justify-center gap-3 py-10 text-zinc-400">
+          <Loader2 className="h-6 w-6 animate-spin text-fuchsia-400" />
+          <p className="text-xs">Cargando preguntas...</p>
+        </div>
+      ) : questions.length === 0 ? (
+        <div className="rounded-3xl border border-dashed border-zinc-800 bg-zinc-900/40 p-8 text-center">
+          <p className="text-sm font-medium text-zinc-300">
+            Todavía no hay preguntas en la base de datos.
+          </p>
+          <p className="mt-1 text-xs text-zinc-500">
+            Usa el formulario de arriba para crear la primera.
+          </p>
+        </div>
+      ) : (
+        <ul className="space-y-3 pb-4">
+          {questions.map((question) => {
+            const isEditing = editingId === question.id;
+            const isSaving = savingId === question.id;
+            const isConfirmingDelete = confirmDeleteId === question.id;
+            const isDeleting = deletingId === question.id;
+
+            return (
+              <li
+                key={question.id}
+                className="rounded-2xl border border-zinc-800/90 bg-zinc-900/70 p-4 transition"
+              >
+                {isEditing ? (
+                  <div className="space-y-3">
+                    <textarea
+                      rows={3}
+                      value={editingText}
+                      onChange={(e) => setEditingText(e.target.value)}
+                      disabled={isSaving}
+                      autoFocus
+                      className="w-full resize-none rounded-xl border border-fuchsia-500/50 bg-zinc-950 px-3 py-2.5 text-sm text-zinc-100 focus:outline-none focus:ring-2 focus:ring-fuchsia-500/20 disabled:opacity-60"
+                    />
+                    <div className="flex items-center justify-end gap-2">
+                      <button
+                        type="button"
+                        onClick={cancelEditing}
+                        disabled={isSaving}
+                        className="inline-flex items-center gap-1.5 rounded-xl bg-zinc-800 px-3.5 py-2 text-xs font-semibold text-zinc-300 transition active:scale-95 disabled:opacity-50"
+                      >
+                        <X className="h-3.5 w-3.5" />
+                        Cancelar
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleSaveEdit(question.id)}
+                        disabled={isSaving}
+                        className="inline-flex items-center gap-1.5 rounded-xl bg-fuchsia-600 px-3.5 py-2 text-xs font-semibold text-white transition active:scale-95 disabled:opacity-50"
+                      >
+                        {isSaving ? (
+                          <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                        ) : (
+                          <Check className="h-3.5 w-3.5" />
+                        )}
+                        Guardar
+                      </button>
+                    </div>
+                  </div>
+                ) : (
+                  <div className="flex items-start justify-between gap-3">
+                    <p className="flex-1 text-sm leading-relaxed text-zinc-100">
+                      {question.text}
+                    </p>
+
+                    <div className="flex shrink-0 items-center gap-1.5">
+                      {isConfirmingDelete ? (
+                        <>
+                          <button
+                            type="button"
+                            onClick={() => handleConfirmDelete(question.id)}
+                            disabled={isDeleting}
+                            className="inline-flex items-center gap-1 rounded-xl bg-rose-600 px-2.5 py-1.5 text-xs font-semibold text-white transition active:scale-95 disabled:opacity-50"
+                          >
+                            {isDeleting ? (
+                              <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                            ) : (
+                              'Borrar'
+                            )}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setConfirmDeleteId(null)}
+                            disabled={isDeleting}
+                            aria-label="Cancelar borrado"
+                            className="inline-flex h-8 w-8 items-center justify-center rounded-xl bg-zinc-800 text-zinc-300 transition active:scale-95"
+                          >
+                            <X className="h-4 w-4" />
+                          </button>
+                        </>
+                      ) : (
+                        <>
+                          <button
+                            type="button"
+                            onClick={() => startEditing(question)}
+                            aria-label="Editar pregunta"
+                            className="inline-flex h-9 w-9 items-center justify-center rounded-xl bg-zinc-800/80 text-zinc-300 transition hover:bg-zinc-800 hover:text-white active:scale-95"
+                          >
+                            <Pencil className="h-4 w-4" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setEditingId(null);
+                              setConfirmDeleteId(question.id);
+                            }}
+                            aria-label="Eliminar pregunta"
+                            className="inline-flex h-9 w-9 items-center justify-center rounded-xl bg-zinc-800/80 text-rose-400 transition hover:bg-rose-950/60 hover:text-rose-300 active:scale-95"
+                          >
+                            <Trash2 className="h-4 w-4" />
+                          </button>
+                        </>
+                      )}
+                    </div>
+                  </div>
+                )}
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </div>
+  );
+}
