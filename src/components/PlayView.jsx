@@ -9,6 +9,11 @@ import {
   ArrowRight,
   PartyPopper,
 } from 'lucide-react';
+import {
+  DEFAULT_CATEGORY_ID,
+  getCategoryById,
+  getCategoryStyle,
+} from '../lib/categories';
 
 function pickRandomItem(items) {
   if (!items.length) return null;
@@ -17,12 +22,14 @@ function pickRandomItem(items) {
 }
 
 export default function PlayView({
+  categories,
   questions,
   loading,
   error,
   onRefresh,
   onGoToManage,
 }) {
+  const [selectedCategoryId, setSelectedCategoryId] = useState('all'); // 'all' | number
   const [seenIds, setSeenIds] = useState(() => new Set());
   const [currentQuestion, setCurrentQuestion] = useState(null);
   const [isCompleted, setIsCompleted] = useState(false);
@@ -39,67 +46,82 @@ export default function PlayView({
     };
   }, []);
 
-  // Sincronizar estado local si cambian las preguntas (ej. borrado o recarga)
+  const filteredQuestions = useMemo(() => {
+    if (selectedCategoryId === 'all') return questions;
+    return questions.filter(
+      (q) => (q.category_id ?? DEFAULT_CATEGORY_ID) === selectedCategoryId
+    );
+  }, [questions, selectedCategoryId]);
+
+  // Sincronizar estado local si cambian las preguntas o la categoría activa
   useEffect(() => {
     if (loading) return;
 
-    if (questions.length === 0) {
+    const allValidIds = new Set(questions.map((q) => q.id));
+    setSeenIds((prev) => {
+      const filtered = new Set([...prev].filter((id) => allValidIds.has(id)));
+      return filtered.size === prev.size ? prev : filtered;
+    });
+
+    if (filteredQuestions.length === 0) {
       setCurrentQuestion(null);
-      setSeenIds(new Set());
       setIsCompleted(false);
       return;
     }
 
-    const validIds = new Set(questions.map((q) => q.id));
-
-    setSeenIds((prev) => {
-      const filtered = new Set([...prev].filter((id) => validIds.has(id)));
-      return filtered.size === prev.size ? prev : filtered;
-    });
-
-    // Si la pregunta actual sigue existiendo, actualizamos su texto por si fue editada
+    // Si la pregunta actual pertenece al filtro activo, actualizamos sus datos si fue editada
     if (currentQuestion) {
-      const updatedCurrent = questions.find((q) => q.id === currentQuestion.id);
+      const updatedCurrent = filteredQuestions.find(
+        (q) => q.id === currentQuestion.id
+      );
       if (updatedCurrent) {
-        if (updatedCurrent.text !== currentQuestion.text) {
+        if (
+          updatedCurrent.text !== currentQuestion.text ||
+          updatedCurrent.category_id !== currentQuestion.category_id
+        ) {
           setCurrentQuestion(updatedCurrent);
         }
         return;
       }
     }
 
-    // Si no hay pregunta actual (inicio de sesión o la actual fue eliminada)
-    if (!isCompleted) {
-      const unseen = questions.filter((q) => !seenIds.has(q.id));
-      if (unseen.length > 0) {
-        const next = pickRandomItem(unseen);
-        setCurrentQuestion(next);
-        setSeenIds((prev) => {
-          const nextSet = new Set([...prev].filter((id) => validIds.has(id)));
-          nextSet.add(next.id);
-          return nextSet;
-        });
-        setCardAnimKey((k) => k + 1);
-      } else {
-        setIsCompleted(true);
-        setCurrentQuestion(null);
-      }
+    // Si no hay pregunta actual válida para este filtro, sacamos una no vista
+    const unseen = filteredQuestions.filter((q) => !seenIds.has(q.id));
+    if (unseen.length > 0) {
+      const next = pickRandomItem(unseen);
+      setCurrentQuestion(next);
+      setIsCompleted(false);
+      setSeenIds((prev) => {
+        const nextSet = new Set([...prev].filter((id) => allValidIds.has(id)));
+        nextSet.add(next.id);
+        return nextSet;
+      });
+      setCardAnimKey((k) => k + 1);
+    } else if (!currentQuestion) {
+      setIsCompleted(true);
     }
-  }, [questions, loading, currentQuestion, isCompleted, seenIds]);
+  }, [questions, filteredQuestions, loading, currentQuestion, seenIds]);
 
   const seenCount = useMemo(() => {
-    const validIds = new Set(questions.map((q) => q.id));
+    const activeIds = new Set(filteredQuestions.map((q) => q.id));
     let count = 0;
     for (const id of seenIds) {
-      if (validIds.has(id)) count += 1;
+      if (activeIds.has(id)) count += 1;
     }
     return count;
-  }, [questions, seenIds]);
+  }, [filteredQuestions, seenIds]);
 
   const remainingQuestions = useMemo(
-    () => questions.filter((q) => !seenIds.has(q.id)),
-    [questions, seenIds]
+    () => filteredQuestions.filter((q) => !seenIds.has(q.id)),
+    [filteredQuestions, seenIds]
   );
+
+  const handleSelectCategory = (categoryId) => {
+    if (categoryId === selectedCategoryId || isExiting) return;
+    setSelectedCategoryId(categoryId);
+    setCurrentQuestion(null);
+    setIsCompleted(false);
+  };
 
   const handleNextQuestion = () => {
     if (isExiting) return;
@@ -124,9 +146,17 @@ export default function PlayView({
   };
 
   const handleRestart = () => {
-    if (questions.length === 0) return;
-    const first = pickRandomItem(questions);
-    setSeenIds(new Set([first.id]));
+    if (filteredQuestions.length === 0) return;
+    const filteredIds = new Set(filteredQuestions.map((q) => q.id));
+    const first = pickRandomItem(filteredQuestions);
+
+    setSeenIds((prev) => {
+      const keptOtherCategories = new Set(
+        [...prev].filter((id) => !filteredIds.has(id))
+      );
+      keptOtherCategories.add(first.id);
+      return keptOtherCategories;
+    });
     setCurrentQuestion(first);
     setIsCompleted(false);
     setCardAnimKey((k) => k + 1);
@@ -186,8 +216,7 @@ export default function PlayView({
             El mazo está vacío
           </h2>
           <p className="mt-2 text-sm leading-relaxed text-zinc-400">
-            Aún no hay preguntas guardadas. Añade la primera pregunta picante
-            para empezar la ronda con tus amigos.
+            Aún no hay preguntas guardadas.
           </p>
           <button
             type="button"
@@ -202,21 +231,30 @@ export default function PlayView({
     );
   }
 
-  const progressPercent = Math.min(
-    100,
-    Math.round((seenCount / questions.length) * 100)
+  const totalInFilter = filteredQuestions.length;
+  const progressPercent =
+    totalInFilter > 0
+      ? Math.min(100, Math.round((seenCount / totalInFilter) * 100))
+      : 0;
+  const activeCardCategory = getCategoryById(
+    categories,
+    currentQuestion?.category_id
   );
+  const selectedCategoryName =
+    selectedCategoryId === 'all'
+      ? 'Todas'
+      : getCategoryById(categories, selectedCategoryId).name;
 
   return (
-    <div className="flex flex-1 flex-col justify-between gap-5 py-2">
-      {/* Barra superior discreta: contador + botón de recarga */}
-      <div className="space-y-2">
+    <div className="flex flex-1 flex-col justify-between gap-4 py-2">
+      {/* Barra superior discreta: contador + botón de recarga + filtro de categorías */}
+      <div className="space-y-2.5">
         <div className="flex items-center justify-between text-xs font-medium text-zinc-400">
           <span className="inline-flex items-center gap-1.5 rounded-full bg-zinc-900 px-3 py-1 ring-1 ring-zinc-800">
             <Flame className="h-3.5 w-3.5 text-fuchsia-400" />
             <span>
-              {seenCount} / {questions.length}{' '}
-              {questions.length === 1 ? 'pregunta vista' : 'preguntas vistas'}
+              {seenCount} / {totalInFilter}{' '}
+              {totalInFilter === 1 ? 'pregunta vista' : 'preguntas vistas'}
             </span>
           </span>
 
@@ -240,11 +278,69 @@ export default function PlayView({
             style={{ width: `${progressPercent}%` }}
           />
         </div>
+
+        {/* Chips de filtro de categoría */}
+        <div className="grid grid-cols-4 gap-1.5 pt-0.5">
+          <button
+            type="button"
+            onClick={() => handleSelectCategory('all')}
+            className={`rounded-xl py-1.5 text-xs font-semibold ring-1 transition active:scale-95 ${
+              selectedCategoryId === 'all'
+                ? 'bg-zinc-800 text-white ring-zinc-600'
+                : 'bg-zinc-900/60 text-zinc-400 ring-zinc-800 hover:text-zinc-200'
+            }`}
+          >
+            Todas
+          </button>
+          {categories.map((cat) => {
+            const style = getCategoryStyle(cat.id);
+            return (
+              <button
+                key={cat.id}
+                type="button"
+                onClick={() => handleSelectCategory(cat.id)}
+                className={`rounded-xl py-1.5 text-xs font-semibold ring-1 transition active:scale-95 ${
+                  selectedCategoryId === cat.id
+                    ? style.activeChipClass
+                    : 'bg-zinc-900/60 text-zinc-400 ring-zinc-800 hover:text-zinc-200'
+                }`}
+              >
+                {cat.name}
+              </button>
+            );
+          })}
+        </div>
       </div>
 
       {/* Tarjeta central */}
-      <div className="flex flex-1 items-center justify-center py-2">
-        {isCompleted ? (
+      <div className="flex flex-1 items-center justify-center py-1">
+        {totalInFilter === 0 ? (
+          <div className="w-full rounded-3xl border border-zinc-800 bg-zinc-900/70 p-7 text-center shadow-2xl">
+            <p className="text-base font-bold text-zinc-100">
+              Sin preguntas en {selectedCategoryName}
+            </p>
+            <p className="mt-2 text-sm text-zinc-400">
+              Todavía no habéis añadido preguntas de esta categoría en el grupo.
+            </p>
+            <div className="mt-5 flex flex-col gap-2">
+              <button
+                type="button"
+                onClick={onGoToManage}
+                className="inline-flex w-full items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-fuchsia-600 to-rose-600 px-4 py-3 text-sm font-semibold text-white transition active:scale-[0.98]"
+              >
+                <PlusCircle className="h-4 w-4" />
+                Añadir una pregunta
+              </button>
+              <button
+                type="button"
+                onClick={() => handleSelectCategory('all')}
+                className="inline-flex w-full items-center justify-center rounded-2xl bg-zinc-800 px-4 py-2.5 text-xs font-semibold text-zinc-300 transition active:scale-[0.98]"
+              >
+                Ver todas las categorías
+              </button>
+            </div>
+          </div>
+        ) : isCompleted ? (
           <div
             key={`done-${cardAnimKey}`}
             className="animate-card-enter w-full rounded-3xl border border-fuchsia-500/30 bg-gradient-to-b from-zinc-900 via-zinc-900 to-fuchsia-950/30 p-7 text-center shadow-2xl shadow-fuchsia-950/20"
@@ -289,16 +385,18 @@ export default function PlayView({
               key={cardAnimKey}
               className={`${
                 isExiting ? 'animate-card-exit' : 'animate-card-enter'
-              } relative flex min-h-[240px] w-full flex-col justify-between overflow-hidden rounded-3xl border border-fuchsia-500/20 bg-gradient-to-br from-zinc-900 via-zinc-900 to-zinc-950 p-7 shadow-2xl`}
+              } relative flex min-h-[240px] w-full flex-col justify-between overflow-hidden rounded-3xl border ${activeCardCategory.borderGlowClass} bg-gradient-to-br from-zinc-900 via-zinc-900 to-zinc-950 p-7 shadow-2xl`}
             >
               {/* Brillo decorativo */}
               <div className="pointer-events-none absolute -right-12 -top-12 h-36 w-36 rounded-full bg-fuchsia-600/15 blur-3xl" />
               <div className="pointer-events-none absolute -bottom-12 -left-12 h-36 w-36 rounded-full bg-rose-600/10 blur-3xl" />
 
               <div className="relative flex items-center justify-between">
-                <span className="inline-flex items-center gap-1.5 rounded-full bg-fuchsia-500/10 px-3 py-1 text-[11px] font-semibold uppercase tracking-wider text-fuchsia-300 ring-1 ring-fuchsia-500/20">
+                <span
+                  className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-[11px] font-semibold uppercase tracking-wider ring-1 ${activeCardCategory.badgeClass}`}
+                >
                   <Flame className="h-3 w-3" />
-                  Turno picante
+                  Turno {activeCardCategory.name.toLowerCase()}
                 </span>
               </div>
 
@@ -315,32 +413,34 @@ export default function PlayView({
       </div>
 
       {/* Botón principal de acción para el pulgar */}
-      <div className="pt-1">
-        {isCompleted ? (
-          <button
-            type="button"
-            onClick={handleRestart}
-            className="flex w-full items-center justify-center gap-2.5 rounded-2xl bg-gradient-to-r from-fuchsia-600 to-rose-600 px-6 py-4 text-lg font-bold text-white shadow-lg shadow-fuchsia-950/60 transition hover:brightness-110 active:scale-[0.98]"
-          >
-            <RotateCcw className="h-5 w-5" />
-            Volver a empezar
-          </button>
-        ) : (
-          <button
-            type="button"
-            onClick={handleNextQuestion}
-            disabled={isExiting}
-            className="flex w-full items-center justify-center gap-2.5 rounded-2xl bg-gradient-to-r from-fuchsia-600 to-rose-600 px-6 py-4 text-lg font-bold text-white shadow-lg shadow-fuchsia-950/60 transition hover:brightness-110 active:scale-[0.98] disabled:opacity-80"
-          >
-            <span>
-              {remainingQuestions.length === 0
-                ? 'Finalizar mazo'
-                : 'Siguiente pregunta'}
-            </span>
-            <ArrowRight className="h-5 w-5" />
-          </button>
-        )}
-      </div>
+      {totalInFilter > 0 && (
+        <div className="pt-1">
+          {isCompleted ? (
+            <button
+              type="button"
+              onClick={handleRestart}
+              className="flex w-full items-center justify-center gap-2.5 rounded-2xl bg-gradient-to-r from-fuchsia-600 to-rose-600 px-6 py-4 text-lg font-bold text-white shadow-lg shadow-fuchsia-950/60 transition hover:brightness-110 active:scale-[0.98]"
+            >
+              <RotateCcw className="h-5 w-5" />
+              Volver a empezar
+            </button>
+          ) : (
+            <button
+              type="button"
+              onClick={handleNextQuestion}
+              disabled={isExiting}
+              className="flex w-full items-center justify-center gap-2.5 rounded-2xl bg-gradient-to-r from-fuchsia-600 to-rose-600 px-6 py-4 text-lg font-bold text-white shadow-lg shadow-fuchsia-950/60 transition hover:brightness-110 active:scale-[0.98] disabled:opacity-80"
+            >
+              <span>
+                {remainingQuestions.length === 0
+                  ? 'Finalizar mazo'
+                  : 'Siguiente pregunta'}
+              </span>
+              <ArrowRight className="h-5 w-5" />
+            </button>
+          )}
+        </div>
+      )}
     </div>
   );
 }

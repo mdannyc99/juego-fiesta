@@ -6,6 +6,7 @@ import {
   LogOut,
 } from 'lucide-react';
 import { supabase, isSupabaseConfigured } from './lib/supabase';
+import { FALLBACK_CATEGORIES } from './lib/categories';
 import PlayView from './components/PlayView';
 import ManageQuestionsView from './components/ManageQuestionsView';
 import GroupGate, { normalizeGroupCode } from './components/GroupGate';
@@ -31,6 +32,7 @@ function getInitialSession() {
 export default function App() {
   const [session, setSession] = useState(getInitialSession);
   const [activeView, setActiveView] = useState('play'); // 'play' | 'manage'
+  const [categories, setCategories] = useState(FALLBACK_CATEGORIES);
   const [questions, setQuestions] = useState([]);
   const [loading, setLoading] = useState(() => Boolean(getInitialSession()));
   const [error, setError] = useState('');
@@ -63,6 +65,14 @@ export default function App() {
     setActiveView('play');
   }, []);
 
+  const fetchCategories = useCallback(async () => {
+    if (!isSupabaseConfigured || !supabase) return;
+    const { data, error: catError } = await supabase.rpc('get_categories');
+    if (!catError && Array.isArray(data) && data.length > 0) {
+      setCategories(data);
+    }
+  }, []);
+
   const fetchQuestions = useCallback(async () => {
     if (!session) {
       setQuestions([]);
@@ -80,6 +90,8 @@ export default function App() {
 
     setLoading(true);
     setError('');
+
+    fetchCategories();
 
     const { data, error: fetchError } = await supabase.rpc(
       'get_group_questions',
@@ -106,10 +118,14 @@ export default function App() {
   }, [session, handleLeaveGroup]);
 
   useEffect(() => {
+    fetchCategories();
+  }, [fetchCategories]);
+
+  useEffect(() => {
     fetchQuestions();
   }, [fetchQuestions]);
 
-  const handleCreateQuestion = async (text) => {
+  const handleCreateQuestion = async (text, categoryId) => {
     if (!supabase || !session) {
       return { ok: false, error: 'Sesión de grupo no activa.' };
     }
@@ -120,6 +136,7 @@ export default function App() {
         p_code: session.code,
         p_pin: session.pin,
         p_text: text,
+        p_category_id: categoryId,
       }
     );
 
@@ -138,7 +155,7 @@ export default function App() {
     return { ok: true };
   };
 
-  const handleUpdateQuestion = async (id, text) => {
+  const handleUpdateQuestion = async (id, text, categoryId) => {
     if (!supabase || !session) {
       return { ok: false, error: 'Sesión de grupo no activa.' };
     }
@@ -150,6 +167,7 @@ export default function App() {
         p_pin: session.pin,
         p_question_id: id,
         p_text: text,
+        p_category_id: categoryId,
       }
     );
 
@@ -258,6 +276,7 @@ export default function App() {
           ) : activeView === 'play' ? (
             <PlayView
               key={session.code}
+              categories={categories}
               questions={questions}
               loading={loading}
               error={error}
@@ -266,6 +285,7 @@ export default function App() {
             />
           ) : (
             <ManageQuestionsView
+              categories={categories}
               questions={questions}
               loading={loading}
               error={error}

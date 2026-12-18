@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import {
   Plus,
   Pencil,
@@ -10,8 +10,14 @@ import {
   CheckCircle2,
   RefreshCw,
 } from 'lucide-react';
+import {
+  DEFAULT_CATEGORY_ID,
+  getCategoryById,
+  getCategoryStyle,
+} from '../lib/categories';
 
 export default function ManageQuestionsView({
+  categories,
   questions,
   loading,
   error,
@@ -21,11 +27,16 @@ export default function ManageQuestionsView({
   onRefresh,
 }) {
   const [newText, setNewText] = useState('');
+  const [newCategoryId, setNewCategoryId] = useState(DEFAULT_CATEGORY_ID);
   const [formError, setFormError] = useState('');
   const [creating, setCreating] = useState(false);
 
+  const [filterCategoryId, setFilterCategoryId] = useState('all');
+
   const [editingId, setEditingId] = useState(null);
   const [editingText, setEditingText] = useState('');
+  const [editingCategoryId, setEditingCategoryId] =
+    useState(DEFAULT_CATEGORY_ID);
   const [savingId, setSavingId] = useState(null);
 
   const [confirmDeleteId, setConfirmDeleteId] = useState(null);
@@ -41,6 +52,13 @@ export default function ManageQuestionsView({
     }, 3200);
   };
 
+  const filteredQuestions = useMemo(() => {
+    if (filterCategoryId === 'all') return questions;
+    return questions.filter(
+      (q) => (q.category_id ?? DEFAULT_CATEGORY_ID) === filterCategoryId
+    );
+  }, [questions, filterCategoryId]);
+
   const handleCreateSubmit = async (e) => {
     e.preventDefault();
     const trimmed = newText.trim();
@@ -51,7 +69,7 @@ export default function ManageQuestionsView({
 
     setFormError('');
     setCreating(true);
-    const result = await onCreate(trimmed);
+    const result = await onCreate(trimmed, newCategoryId);
     setCreating(false);
 
     if (result.ok) {
@@ -66,11 +84,13 @@ export default function ManageQuestionsView({
     setConfirmDeleteId(null);
     setEditingId(question.id);
     setEditingText(question.text);
+    setEditingCategoryId(question.category_id ?? DEFAULT_CATEGORY_ID);
   };
 
   const cancelEditing = () => {
     setEditingId(null);
     setEditingText('');
+    setEditingCategoryId(DEFAULT_CATEGORY_ID);
   };
 
   const handleSaveEdit = async (id) => {
@@ -81,7 +101,7 @@ export default function ManageQuestionsView({
     }
 
     setSavingId(id);
-    const result = await onUpdate(id, trimmed);
+    const result = await onUpdate(id, trimmed, editingCategoryId);
     setSavingId(null);
 
     if (result.ok) {
@@ -132,6 +152,29 @@ export default function ManageQuestionsView({
           className="w-full resize-none rounded-2xl border border-zinc-800 bg-zinc-950/90 px-4 py-3 text-sm text-zinc-100 placeholder:text-zinc-500 focus:border-fuchsia-500 focus:outline-none focus:ring-2 focus:ring-fuchsia-500/20 disabled:opacity-60"
         />
 
+        {/* Selector de categoría al crear */}
+        <div className="mt-3 grid grid-cols-3 gap-2">
+          {categories.map((cat) => {
+            const isSelected = newCategoryId === cat.id;
+            const style = getCategoryStyle(cat.id);
+            return (
+              <button
+                key={cat.id}
+                type="button"
+                onClick={() => setNewCategoryId(cat.id)}
+                disabled={creating}
+                className={`rounded-xl py-2 text-xs font-semibold ring-1 transition active:scale-[0.98] ${
+                  isSelected
+                    ? style.activeChipClass
+                    : 'bg-zinc-950/70 text-zinc-400 ring-zinc-800 hover:text-zinc-200'
+                }`}
+              >
+                {cat.name}
+              </button>
+            );
+          })}
+        </div>
+
         {formError && (
           <p className="mt-2 flex items-center gap-1.5 text-xs font-medium text-rose-400">
             <AlertCircle className="h-3.5 w-3.5 shrink-0" />
@@ -177,24 +220,59 @@ export default function ManageQuestionsView({
         </div>
       )}
 
-      {/* Cabecera de la lista */}
-      <div className="flex items-center justify-between px-1">
-        <h2 className="text-sm font-semibold text-zinc-200">
-          Repertorio{' '}
-          <span className="ml-1 rounded-full bg-zinc-800 px-2.5 py-0.5 text-xs font-bold text-fuchsia-300">
-            {questions.length}
-          </span>
-        </h2>
+      {/* Cabecera de la lista + filtro por categoría */}
+      <div className="space-y-2.5">
+        <div className="flex items-center justify-between px-1">
+          <h2 className="text-sm font-semibold text-zinc-200">
+            Repertorio{' '}
+            <span className="ml-1 rounded-full bg-zinc-800 px-2.5 py-0.5 text-xs font-bold text-fuchsia-300">
+              {filteredQuestions.length}
+            </span>
+          </h2>
 
-        <button
-          type="button"
-          onClick={onRefresh}
-          disabled={loading}
-          className="inline-flex items-center gap-1.5 text-xs font-medium text-zinc-400 transition hover:text-zinc-200 disabled:opacity-50"
-        >
-          <RefreshCw className={`h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`} />
-          Recargar
-        </button>
+          <button
+            type="button"
+            onClick={onRefresh}
+            disabled={loading}
+            className="inline-flex items-center gap-1.5 text-xs font-medium text-zinc-400 transition hover:text-zinc-200 disabled:opacity-50"
+          >
+            <RefreshCw className={`h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`} />
+            Recargar
+          </button>
+        </div>
+
+        {questions.length > 0 && (
+          <div className="grid grid-cols-4 gap-1.5">
+            <button
+              type="button"
+              onClick={() => setFilterCategoryId('all')}
+              className={`rounded-xl py-1.5 text-xs font-semibold ring-1 transition ${
+                filterCategoryId === 'all'
+                  ? 'bg-zinc-800 text-white ring-zinc-600'
+                  : 'bg-zinc-900/60 text-zinc-400 ring-zinc-800 hover:text-zinc-200'
+              }`}
+            >
+              Todas
+            </button>
+            {categories.map((cat) => {
+              const style = getCategoryStyle(cat.id);
+              return (
+                <button
+                  key={cat.id}
+                  type="button"
+                  onClick={() => setFilterCategoryId(cat.id)}
+                  className={`rounded-xl py-1.5 text-xs font-semibold ring-1 transition ${
+                    filterCategoryId === cat.id
+                      ? style.activeChipClass
+                      : 'bg-zinc-900/60 text-zinc-400 ring-zinc-800 hover:text-zinc-200'
+                  }`}
+                >
+                  {cat.name}
+                </button>
+              );
+            })}
+          </div>
+        )}
       </div>
 
       {/* Error de carga global */}
@@ -219,13 +297,20 @@ export default function ManageQuestionsView({
             Usa el formulario de arriba para crear la primera.
           </p>
         </div>
+      ) : filteredQuestions.length === 0 ? (
+        <div className="rounded-3xl border border-dashed border-zinc-800 bg-zinc-900/40 p-8 text-center">
+          <p className="text-sm font-medium text-zinc-300">
+            No hay preguntas en esta categoría todavía.
+          </p>
+        </div>
       ) : (
         <ul className="space-y-3 pb-4">
-          {questions.map((question) => {
+          {filteredQuestions.map((question) => {
             const isEditing = editingId === question.id;
             const isSaving = savingId === question.id;
             const isConfirmingDelete = confirmDeleteId === question.id;
             const isDeleting = deletingId === question.id;
+            const catMeta = getCategoryById(categories, question.category_id);
 
             return (
               <li
@@ -242,6 +327,29 @@ export default function ManageQuestionsView({
                       autoFocus
                       className="w-full resize-none rounded-xl border border-fuchsia-500/50 bg-zinc-950 px-3 py-2.5 text-sm text-zinc-100 focus:outline-none focus:ring-2 focus:ring-fuchsia-500/20 disabled:opacity-60"
                     />
+
+                    <div className="grid grid-cols-3 gap-2">
+                      {categories.map((cat) => {
+                        const isSelected = editingCategoryId === cat.id;
+                        const style = getCategoryStyle(cat.id);
+                        return (
+                          <button
+                            key={cat.id}
+                            type="button"
+                            onClick={() => setEditingCategoryId(cat.id)}
+                            disabled={isSaving}
+                            className={`rounded-xl py-1.5 text-xs font-semibold ring-1 transition ${
+                              isSelected
+                                ? style.activeChipClass
+                                : 'bg-zinc-950/70 text-zinc-400 ring-zinc-800 hover:text-zinc-200'
+                            }`}
+                          >
+                            {cat.name}
+                          </button>
+                        );
+                      })}
+                    </div>
+
                     <div className="flex items-center justify-end gap-2">
                       <button
                         type="button"
@@ -269,9 +377,16 @@ export default function ManageQuestionsView({
                   </div>
                 ) : (
                   <div className="flex items-start justify-between gap-3">
-                    <p className="flex-1 text-sm leading-relaxed text-zinc-100">
-                      {question.text}
-                    </p>
+                    <div className="flex-1 space-y-1.5">
+                      <span
+                        className={`inline-flex items-center rounded-full px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider ring-1 ${catMeta.badgeClass}`}
+                      >
+                        {catMeta.name}
+                      </span>
+                      <p className="text-sm leading-relaxed text-zinc-100">
+                        {question.text}
+                      </p>
+                    </div>
 
                     <div className="flex shrink-0 items-center gap-1.5">
                       {isConfirmingDelete ? (
